@@ -1,0 +1,33 @@
+.# Local configuration and credentials
+.env
+.env.*
+!.env.example
+secrets/
+ssh/
+
+# Runtime data and database artifacts
+data/
+exports/
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite
+
+# Price lists and generated exports
+*.csv
+*.xlsx
+*.xls
+
+# Python and shell caches/backups
+__pycache__/
+*.py[cod]
+*.bak
+*.backup*
+*.tmp
+*.temp
+*.log
+
+# OS/editor files
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,438 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zebra Offer — Проверка товаров</title>
+    <style>
+        body {
+            margin: 0;
+            background: #f4f6f9;
+            font-family: Arial, sans-serif;
+            color: #243044;
+        }
+        header {
+            background: #172b4d;
+            color: white;
+            padding: 22px 32px;
+        }
+        header h1 { margin: 0; font-size: 24px; }
+        main {
+            max-width: 1400px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+        .toolbar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        input {
+            padding: 12px;
+            border: 1px solid #ccd3dd;
+            border-radius: 6px;
+            font-size: 15px;
+            flex: 1;
+        }
+        button {
+            border: 0;
+            border-radius: 6px;
+            padding: 9px 15px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .search { background: #172b4d; color: white; }
+        .approve { background: #d9f5e4; color: #146c37; }
+        .reject { background: #ffe0e0; color: #a52828; }
+        .table-wrap {
+            overflow-x: auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 12px #00000010;
+        }
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 14px;
+        }
+        th, td {
+            padding: 14px;
+            border-bottom: 1px solid #e9edf2;
+            text-align: left;
+        }
+        th { background: #edf1f6; }
+        td.actions { white-space: nowrap; }
+        .muted { color: #687789; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Zebra Offer</h1>
+        <div>Проверка новых артикулов</div>
+    </header>
+
+    <main>
+        <div class="toolbar">
+            <input id="search" placeholder="Артикул, производитель или название">
+            <button class="search" id="searchButton">Найти</button>
+        </div>
+<div class="toolbar">
+    <label for="sort">Сортировка:</label>
+    <select id="sort">
+        <option value="article">По артикулу</option>
+        <option value="name_asc">Название: А → Я</option>
+        <option value="name_desc">Название: Я → А</option>
+    </select>
+</div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Артикул</th>
+                        <th>Производитель</th>
+                        <th>Название</th>
+                        <th>Цена PLN</th>
+                        <th>Остаток</th>
+                        <th>Решение</th>
+                    </tr>
+                </thead>
+                <tbody id="products">
+                    <tr>
+                        <td colspan="6" class="muted">
+                            Загрузка товаров...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+<div class="toolbar" style="margin-top:20px;align-items:center;">
+    <button id="previous">← Назад</button>
+    <span id="pageInfo">Страница 1</span>
+    <button id="next">Вперёд →</button>
+    <span id="message" class="muted"></span>
+</div>
+    </main>
+
+<script>
+const pageSize = 50;
+let offset = 0;
+let currentProducts = [];
+let loading = false;
+
+const tbody = document.getElementById("products");
+const searchInput = document.getElementById("search");
+const sortSelect = document.getElementById("sort");
+const message = document.getElementById("message");
+
+function showMessage(text) {
+    message.textContent = text;
+}
+
+function createCell(row, value) {
+    const cell = document.createElement("td");
+    cell.textContent = value ?? "";
+    row.appendChild(cell);
+    return cell;
+}
+
+async function loadProducts() {
+    if (loading) return;
+    loading = true;
+
+    showMessage("Загрузка...");
+    tbody.replaceChildren();
+
+    try {
+        const params = new URLSearchParams({
+            limit: pageSize,
+            offset: offset,
+            search: searchInput.value.trim(),
+            sort: sortSelect.value
+        });
+
+        const response = await fetch(
+            "/api/review/products?" + params.toString()
+        );
+
+        if (!response.ok) {
+            throw new Error("Ошибка загрузки: HTTP " + response.status);
+        }
+
+        const data = await response.json();
+        currentProducts = data.products;
+        renderProducts();
+
+        document.getElementById("pageInfo").textContent =
+            "Страница " + (Math.floor(offset / pageSize) + 1);
+
+        document.getElementById("previous").disabled = offset === 0;
+        document.getElementById("next").disabled =
+            currentProducts.length < pageSize;
+
+        showMessage("");
+    } catch (error) {
+        createCell(
+            tbody.insertRow(),
+            "Не удалось загрузить товары"
+        ).colSpan = 6;
+        showMessage(error.message);
+    } finally {
+        loading = false;
+    }
+}
+
+function renderProducts() {
+    tbody.replaceChildren();
+
+    if (currentProducts.length === 0) {
+        createCell(
+            tbody.insertRow(),
+            "Нет товаров для проверки"
+        ).colSpan = 6;
+        return;
+    }
+
+    for (const product of currentProducts) {
+        const row = document.createElement("tr");
+
+        createCell(row, product.article);
+        createCell(row, product.manufacturer);
+        createCell(row, product.product_name);
+        createCell(row, product.price_pln);
+        createCell(row, product.total_stock);
+
+        const actions = document.createElement("td");
+        actions.className = "actions";
+
+        const approve = document.createElement("button");
+        approve.className = "approve";
+        approve.textContent = "OK";
+        approve.onclick = () => saveDecision(product, "include");
+
+        const reject = document.createElement("button");
+        reject.className = "reject";
+        reject.textContent = "X";
+        reject.style.marginLeft = "8px";
+        reject.onclick = () => saveDecision(product, "exclude");
+
+        actions.append(approve, reject);
+        row.appendChild(actions);
+        tbody.appendChild(row);
+    }
+}
+
+async function saveDecision(product, status) {
+
+
+    if (loading) return;
+    loading = true;
+
+    showMessage("Сохранение...");
+
+    try {
+        const response = await fetch("/api/review/decision", {
+            method: "PATCH",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                article: product.article,
+                status: status
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("Ошибка сохранения: HTTP " + response.status);
+        }
+
+        showMessage("Решение сохранено");
+    } catch (error) {
+        showMessage(error.message);
+    } finally {
+        loading = false;
+    }
+
+    await loadProducts();
+}
+
+document.getElementById("searchButton").onclick = () => {
+    offset = 0;
+    loadProducts();
+};
+
+searchInput.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+        offset = 0;
+        loadProducts();
+    }
+});
+
+sortSelect.onchange = () => {
+    offset = 0;
+    loadProducts();
+};
+
+document.getElementById("previous").onclick = () => {
+    offset = Math.max(0, offset - pageSize);
+    loadProducts();
+};
+
+document.getElementById("next").onclick = () => {
+    offset += pageSize;
+    loadProducts();
+};
+
+loadProducts();
+</script>
+<section id="priceSettings" style="
+    margin: 30px auto;
+    padding: 20px;
+    max-width: 1200px;
+    background: white;
+    border-radius: 10px;
+">
+    <h2>Настройки ценообразования</h2>
+
+    <p>
+        Курс NBP:
+        <strong id="nbpRate">Загрузка...</strong>
+        <span id="nbpDate"></span>
+    </p>
+
+    <label>
+        Корректировка курса (PLN):
+        <input id="rateAdjustment"
+               type="number" min="0" step="0.01">
+    </label>
+
+    <label style="margin-left:20px">
+        Наценка (%):
+        <input id="markupPercent"
+               type="number" min="0" step="0.01">
+    </label>
+
+    <p>
+        Коммерческий курс:
+        <strong id="commercialRate">—</strong>
+    </p>
+
+    <button id="saveSettings" type="button">
+        Сохранить настройки
+    </button>
+
+    <p id="settingsMessage"></p>
+</section>
+
+<script>
+const nbpRateEl = document.getElementById("nbpRate");
+const nbpDateEl = document.getElementById("nbpDate");
+const adjustmentEl = document.getElementById("rateAdjustment");
+const markupEl = document.getElementById("markupPercent");
+const commercialEl = document.getElementById("commercialRate");
+const settingsMessageEl = document.getElementById("settingsMessage");
+const saveSettingsButton = document.getElementById("saveSettings");
+
+let currentNbpRate = null;
+
+function updateCommercialRate() {
+    const adjustment = Number(adjustmentEl.value);
+
+    if (
+        currentNbpRate === null ||
+        adjustmentEl.value.trim() === "" ||
+        !Number.isFinite(adjustment) ||
+        adjustment < 0 ||
+        adjustment >= currentNbpRate
+    ) {
+        commercialEl.textContent = "—";
+        return;
+    }
+
+    commercialEl.textContent =
+        (currentNbpRate - adjustment).toFixed(4) + " PLN/EUR";
+}
+
+async function loadPriceSettings() {
+    try {
+        const response = await fetch("/api/settings");
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        const data = await response.json();
+
+        currentNbpRate = data.nbp_rate;
+
+        nbpRateEl.textContent =
+            data.nbp_rate === null
+                ? "Недоступен"
+                : Number(data.nbp_rate).toFixed(4) + " PLN/EUR";
+
+        nbpDateEl.textContent =
+            data.nbp_date ? "(" + data.nbp_date + ")" : "";
+
+        adjustmentEl.value = data.rate_adjustment ?? "";
+        markupEl.value = data.markup_percent ?? "";
+
+        updateCommercialRate();
+    } catch (error) {
+        settingsMessageEl.textContent =
+            "Ошибка загрузки настроек: " + error.message;
+    }
+}
+
+adjustmentEl.addEventListener("input", updateCommercialRate);
+
+saveSettingsButton.addEventListener("click", async () => {
+    const adjustment = Number(adjustmentEl.value);
+    const markup = Number(markupEl.value);
+
+    if (
+        adjustmentEl.value.trim() === "" ||
+        markupEl.value.trim() === "" ||
+        !Number.isFinite(adjustment) ||
+        !Number.isFinite(markup) ||
+        adjustment < 0 ||
+        markup < 0 ||
+        !/^\d+(\.\d{1,2})?$/.test(adjustmentEl.value) ||
+        !/^\d+(\.\d{1,2})?$/.test(markupEl.value) ||
+        currentNbpRate === null ||
+        adjustment >= currentNbpRate
+    ) {
+        settingsMessageEl.textContent =
+            "Проверь корректировку и наценку (до 2 знаков после точки)";
+        return;
+    }
+
+    saveSettingsButton.disabled = true;
+    settingsMessageEl.textContent = "Сохранение...";
+
+    try {
+        const response = await fetch("/api/settings", {
+            method: "PUT",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                rate_adjustment: adjustment,
+                markup_percent: markup
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        settingsMessageEl.textContent = "Настройки сохранены";
+        await loadPriceSettings();
+    } catch (error) {
+        settingsMessageEl.textContent =
+            "Ошибка сохранения: " + error.message;
+    } finally {
+        saveSettingsButton.disabled = false;
+    }
+});
+
+loadPriceSettings();
+</script>
+
+</body>
+</html>

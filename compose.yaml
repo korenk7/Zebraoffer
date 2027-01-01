@@ -1,0 +1,29 @@
+
+services:
+  api:
+    build:
+      context: .
+    env_file:
+      - .env
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8001:8000"
+    volumes:
+      - ./data/incoming:/data/incoming:ro
+      - ./exports:/opt/zebra-offer/exports
+    networks:
+      - zebra_network
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  zebra_network:
+    external: true
+    name: zebra-parts_default
