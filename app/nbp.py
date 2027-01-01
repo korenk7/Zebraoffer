@@ -12,15 +12,22 @@ NBP_URL = (
 
 
 def update_nbp_rate():
-    request = Request(
-        NBP_URL,
-        headers={"User-Agent": "ZebraOffer/1.0"}
-    )
+    if os.getenv("ZEBRA_STAGING") == "1":
+        rate = {
+            "mid": "4.3200",
+            "effectiveDate": "2026-12-31",
+            "no": "STAGING-ONLY",
+        }
+    else:
+        request = Request(
+            NBP_URL,
+            headers={"User-Agent": "ZebraOffer/1.0"}
+        )
 
-    with urlopen(request, timeout=15) as response:
-        data = json.load(response)
+        with urlopen(request, timeout=15) as response:
+            data = json.load(response)
 
-    rate = data["rates"][0]
+        rate = data["rates"][0]
 
     nbp_rate = Decimal(str(rate["mid"]))
     nbp_date = rate["effectiveDate"]

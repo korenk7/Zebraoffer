@@ -1,22 +1,9 @@
 
-## Production backup policy
+# Staging copy safety rules
 
-- Этот проект работает в production.
-- Перед изменением рабочего кода, конфигурации,
-  миграциями БД, изменением инфраструктуры или
-  развёртыванием новой версии обязательно выполнить:
-
-  sudo systemctl start zebra-db-backup.service
-
-- Дождаться успешного завершения резервного копирования.
-- При ошибке остановить работы и сообщить пользователю.
-- Если требуется sudo-пароль, попросить пользователя
-  выполнить команду самостоятельно.
-- Не изменять и не удалять существующие резервные копии
-  вручную.
-- Не выводить пароли, токены и содержимое файлов секретов.
-- Перед развёртыванием проверять изменения и тестировать
-  их отдельно от production.
-- Не перезаписывать рабочую базу при тестировании.
-- Для операций только на чтение и изменений документации
-  резервное копирование не требуется.
+- This checkout is used only by `/home/zebraadmin/zebra-staging`.
+- Do not modify, deploy to, or connect to production at `/opt/zebra-offer`.
+- Production backup procedures apply only before changes to production,
+  not before staging-only changes and tests.
+- Never copy production secrets or data into staging. Do not print secrets.
+- Do not deploy to production or change the `main` branch without approval.
